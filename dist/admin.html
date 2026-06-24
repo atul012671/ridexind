@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RidexInd — Admin Panel</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0f172a; --panel: #1e293b; --panel2: #0b1220; --border: #334155;
+      --text: #e2e8f0; --muted: #94a3b8; --amber: #f59e0b; --amber-d: #d97706;
+      --green: #22c55e; --rose: #f43f5e; --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); min-height: 100vh; }
+    a { color: var(--amber); }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+
+    /* Login */
+    .login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .login-card { background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+      padding: 32px; width: 100%; max-width: 380px; }
+    .logo { width: 56px; height: 56px; border-radius: 16px; margin: 0 auto 16px;
+      background: linear-gradient(135deg, var(--amber), var(--amber-d));
+      display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 900; color: #0f172a; }
+    .login-card h1 { text-align: center; font-size: 20px; margin-bottom: 4px; }
+    .login-card p.sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+    input, select { width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel2); color: var(--text); font-size: 14px; outline: none; }
+    input:focus, select:focus { border-color: var(--amber); }
+    .btn { border: none; border-radius: 10px; padding: 11px 16px; font-weight: 700; font-size: 14px;
+      cursor: pointer; transition: transform .05s, opacity .15s; }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--amber), var(--amber-d)); color: #0f172a; width: 100%; margin-top: 20px; }
+    .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 999px; font-weight: 700; }
+    .btn-green { background: rgba(34,197,94,.15); border: 1px solid rgba(34,197,94,.45); color: #86efac; }
+    .btn-rose { background: rgba(244,63,94,.15); border: 1px solid rgba(244,63,94,.45); color: #fda4af; }
+    .btn-amber { background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.45); color: #fcd34d; }
+    .btn-blue { background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.45); color: #93c5fd; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+    .err { background: rgba(244,63,94,.12); border: 1px solid rgba(244,63,94,.4); color: #fda4af;
+      padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-top: 14px; }
+    .ok { background: rgba(34,197,94,.12); border: 1px solid rgba(34,197,94,.4); color: #86efac;
+      padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-top: 14px; }
+
+    /* Header */
+    header.topbar { background: var(--panel); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+    .topbar-inner { max-width: 1100px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+    .brand { font-weight: 900; font-size: 17px; }
+    .brand span { color: var(--amber); }
+    .spacer { flex: 1; }
+    .who { font-size: 12px; color: var(--muted); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin: 18px 0; flex-wrap: wrap; }
+    .tab { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 600; }
+    .tab.active { background: var(--amber); color: #0f172a; border-color: var(--amber); }
+
+    /* Stats */
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .stat .n { font-size: 26px; font-weight: 900; }
+    .stat .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Controls */
+    .controls { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+    .controls input { flex: 1; min-width: 180px; }
+    .controls select { max-width: 200px; }
+
+    /* Cards */
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; margin-bottom: 12px; }
+    .card-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .card-name { font-weight: 800; font-size: 16px; }
+    .badge { font-size: 11px; font-weight: 800; padding: 3px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .04em; }
+    .b-Pending { background: rgba(245,158,11,.15); color: #fcd34d; border: 1px solid rgba(245,158,11,.4); }
+    .b-Active { background: rgba(34,197,94,.15); color: #86efac; border: 1px solid rgba(34,197,94,.4); }
+    .b-Suspended { background: rgba(244,63,94,.15); color: #fda4af; border: 1px solid rgba(244,63,94,.4); }
+    .b-Rejected { background: rgba(244,63,94,.15); color: #fda4af; border: 1px solid rgba(244,63,94,.4); }
+    .b-Confirmed { background: rgba(34,197,94,.15); color: #86efac; border: 1px solid rgba(34,197,94,.4); }
+    .b-Cancelled { background: rgba(244,63,94,.15); color: #fda4af; border: 1px solid rgba(244,63,94,.4); }
+    .b-Completed { background: rgba(59,130,246,.15); color: #93c5fd; border: 1px solid rgba(59,130,246,.4); }
+    .meta { color: var(--muted); font-size: 13px; margin-top: 10px; display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px 18px; }
+    .meta b { color: var(--text); font-weight: 600; }
+    .actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+    .loading { text-align: center; color: var(--muted); padding: 40px; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: var(--panel); border: 1px solid var(--border); padding: 12px 20px; border-radius: 12px;
+      font-size: 14px; z-index: 50; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+    .hidden { display: none !important; }
+    .banner { background: rgba(245,158,11,.1); border: 1px solid rgba(245,158,11,.35); color: #fcd34d;
+      padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 16px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <!-- LOGIN -->
+  <div id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="logo">R</div>
+      <h1>RidexInd Admin</h1>
+      <p class="sub">Sign in with your admin account</p>
+      <label>Email</label>
+      <input id="email" type="email" autocomplete="username" placeholder="you@example.com" />
+      <label>Password</label>
+      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
+      <button class="btn btn-primary" id="loginBtn">Sign In</button>
+      <div id="loginMsg"></div>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">Ridex<span>Ind</span> Admin</div>
+        <div class="spacer"></div>
+        <div class="who" id="whoami"></div>
+        <button class="btn btn-ghost btn-sm" id="logoutBtn">Logout</button>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <div id="notAdminBanner" class="banner hidden"></div>
+
+      <div class="tabs">
+        <div class="tab active" data-tab="drivers">🚖 Drivers</div>
+        <div class="tab" data-tab="bookings">📋 Bookings</div>
+        <div class="tab" data-tab="messages">✉️ Messages</div>
+      </div>
+
+      <!-- DRIVERS -->
+      <section id="tab-drivers">
+        <div class="stats" id="driverStats"></div>
+        <div class="controls">
+          <input id="driverSearch" placeholder="Search by name, phone, vehicle…" />
+          <select id="driverFilter">
+            <option value="all">All statuses</option>
+            <option value="Pending">Pending approval</option>
+            <option value="Active">Active</option>
+            <option value="Suspended">Suspended</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+          <button class="btn btn-ghost btn-sm" id="refreshDrivers">↻ Refresh</button>
+        </div>
+        <div id="driversList"><div class="loading">Loading drivers…</div></div>
+      </section>
+
+      <!-- BOOKINGS -->
+      <section id="tab-bookings" class="hidden">
+        <div class="controls">
+          <input id="bookingSearch" placeholder="Search bookings…" />
+          <button class="btn btn-ghost btn-sm" id="refreshBookings">↻ Refresh</button>
+        </div>
+        <div id="bookingsList"><div class="loading">Loading bookings…</div></div>
+      </section>
+
+      <!-- MESSAGES -->
+      <section id="tab-messages" class="hidden">
+        <div class="controls">
+          <button class="btn btn-ghost btn-sm" id="refreshMessages">↻ Refresh</button>
+        </div>
+        <div id="messagesList"><div class="loading">Loading messages…</div></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // ---- Config (same backend as the main site) ----
+    const SUPABASE_URL = "https://urfvylgmepumeauqogke.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_htve3U8y3gSDq5AcTzaZNA_Sg_x8TqS";
+    const ADMIN_EMAILS = ["atulsingh93892@gmail.com"];
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? "—").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const isAdmin = (email) => email && ADMIN_EMAILS.map(e=>e.toLowerCase()).includes(email.toLowerCase());
+
+    let driversCache = [];
+
+    function toast(msg) {
+      const t = document.createElement("div");
+      t.className = "toast"; t.textContent = msg;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 2600);
+    }
+
+    function fmtDate(d) {
+      if (!d) return "—";
+      try { return new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }); }
+      catch { return d; }
+    }
+
+    // ---------- Auth ----------
+    async function doLogin() {
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      $("loginMsg").innerHTML = "";
+      if (!email || !password) { $("loginMsg").innerHTML = '<div class="err">Enter email and password.</div>'; return; }
+      $("loginBtn").textContent = "Signing in…"; $("loginBtn").disabled = true;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      $("loginBtn").textContent = "Sign In"; $("loginBtn").disabled = false;
+      if (error) { $("loginMsg").innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }
+      enterApp(data.user);
+    }
+
+    async function enterApp(user) {
+      $("loginScreen").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      $("whoami").textContent = user.email;
+      if (!isAdmin(user.email)) {
+        $("notAdminBanner").classList.remove("hidden");
+        $("notAdminBanner").innerHTML =
+          "⚠️ You are signed in as <b>" + esc(user.email) + "</b>, which is not an admin account. " +
+          "Database rules will block admin data. Sign in with your admin email.";
+      }
+      loadDrivers(); loadBookings(); loadMessages();
+    }
+
+    async function doLogout() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    // ---------- Drivers ----------
+    async function loadDrivers() {
+      $("driversList").innerHTML = '<div class="loading">Loading drivers…</div>';
+      const { data, error } = await sb.from("drivers").select("*").order("created_at", { ascending: false });
+      if (error) {
+        $("driversList").innerHTML = renderError("drivers", error);
+        $("driverStats").innerHTML = "";
+        return;
+      }
+      driversCache = data || [];
+      renderDriverStats();
+      renderDrivers();
+    }
+
+    function renderDriverStats() {
+      const c = { total: driversCache.length, Pending: 0, Active: 0, Suspended: 0, Rejected: 0 };
+      driversCache.forEach(d => { if (c[d.status] !== undefined) c[d.status]++; });
+      $("driverStats").innerHTML = `
+        <div class="stat"><div class="n">${c.total}</div><div class="l">Total drivers</div></div>
+        <div class="stat"><div class="n" style="color:#fcd34d">${c.Pending}</div><div class="l">Pending approval</div></div>
+        <div class="stat"><div class="n" style="color:#86efac">${c.Active}</div><div class="l">Active</div></div>
+        <div class="stat"><div class="n" style="color:#fda4af">${c.Suspended}</div><div class="l">Suspended</div></div>
+        <div class="stat"><div class="n" style="color:#fda4af">${c.Rejected}</div><div class="l">Rejected</div></div>`;
+    }
+
+    function renderDrivers() {
+      const q = $("driverSearch").value.trim().toLowerCase();
+      const f = $("driverFilter").value;
+      let list = driversCache.filter(d => {
+        if (f !== "all" && d.status !== f) return false;
+        if (!q) return true;
+        return [d.name, d.phone, d.email, d.vehicle_type, d.vehicle_number, d.service_area]
+          .some(v => String(v ?? "").toLowerCase().includes(q));
+      });
+      if (!list.length) { $("driversList").innerHTML = '<div class="empty">No drivers match.</div>'; return; }
+      $("driversList").innerHTML = list.map(driverCard).join("");
+    }
+
+    function driverCard(d) {
+      const s = d.status || "Pending";
+      const actions = [];
+      if (s !== "Active")    actions.push(btn("approve", d.id, "btn-green", "✓ Approve"));
+      if (s !== "Suspended" && s === "Active") actions.push(btn("suspend", d.id, "btn-amber", "⏸ Suspend"));
+      if (s !== "Rejected")  actions.push(btn("reject", d.id, "btn-rose", "✕ Reject"));
+      if (s === "Rejected" || s === "Suspended") actions.push(btn("pending", d.id, "btn-blue", "↺ Move to Pending"));
+      actions.push(btn("delete", d.id, "btn-ghost", "🗑 Delete"));
+      return `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-name">${esc(d.name)}</span>
+            <span class="badge b-${esc(s)}">${esc(s)}</span>
+          </div>
+          <div class="meta">
+            <div>📞 <b>${esc(d.phone)}</b></div>
+            <div>✉️ <b>${esc(d.email)}</b></div>
+            <div>🚘 <b>${esc(d.vehicle_type)}</b> — ${esc(d.vehicle_number)}</div>
+            <div>🪪 License: <b>${esc(d.license_no)}</b></div>
+            <div>📍 Area: <b>${esc(d.service_area)}</b></div>
+            <div>🧭 Experience: <b>${esc(d.experience_yrs)}</b> yrs</div>
+            <div>🕒 Applied: <b>${fmtDate(d.created_at)}</b></div>
+          </div>
+          <div class="actions">${actions.join("")}</div>
+        </div>`;
+    }
+
+    function btn(action, id, cls, label) {
+      return `<button class="btn btn-sm ${cls}" onclick="driverAction('${action}','${id}')">${label}</button>`;
+    }
+
+    const ACTION_STATUS = { approve: "Active", suspend: "Suspended", reject: "Rejected", pending: "Pending" };
+
+    window.driverAction = async function (action, id) {
+      const d = driversCache.find(x => x.id === id);
+      if (action === "delete") {
+        if (!confirm(`Delete driver "${d?.name}" permanently? This cannot be undone.`)) return;
+        const { error } = await sb.from("drivers").delete().eq("id", id);
+        if (error) return toast("Error: " + error.message);
+        driversCache = driversCache.filter(x => x.id !== id);
+        renderDriverStats(); renderDrivers(); toast("Driver deleted.");
+        return;
+      }
+      const status = ACTION_STATUS[action];
+      const { error } = await sb.from("drivers").update({ status }).eq("id", id);
+      if (error) return toast("Error: " + error.message);
+      if (d) d.status = status;
+      renderDriverStats(); renderDrivers();
+      toast(`Driver set to ${status}.`);
+    };
+
+    // ---------- Bookings ----------
+    async function loadBookings() {
+      $("bookingsList").innerHTML = '<div class="loading">Loading bookings…</div>';
+      const { data, error } = await sb.from("bookings").select("*").order("created_at", { ascending: false });
+      if (error) { $("bookingsList").innerHTML = renderError("bookings", error); return; }
+      window._bookings = data || [];
+      renderBookings();
+    }
+
+    function renderBookings() {
+      const q = $("bookingSearch").value.trim().toLowerCase();
+      let list = (window._bookings || []).filter(b => {
+        if (!q) return true;
+        return [b.user_name, b.user_phone, b.pickup, b.drop_loc, b.cab, b.status]
+          .some(v => String(v ?? "").toLowerCase().includes(q));
+      });
+      if (!list.length) { $("bookingsList").innerHTML = '<div class="empty">No bookings.</div>'; return; }
+      $("bookingsList").innerHTML = list.map(b => `
+        <div class="card">
+          <div class="card-head">
+            <span class="card-name">${esc(b.user_name)}</span>
+            <span class="badge b-${esc(b.status)}">${esc(b.status)}</span>
+          </div>
+          <div class="meta">
+            <div>📞 <b>${esc(b.user_phone)}</b></div>
+            <div>🚘 <b>${esc(b.cab)}</b></div>
+            <div>📍 From: <b>${esc(b.pickup)}</b></div>
+            <div>🎯 To: <b>${esc(b.drop_loc)}</b></div>
+            <div>📅 <b>${esc(b.ride_date)} ${esc(b.ride_time)}</b></div>
+            <div>🕒 Booked: <b>${fmtDate(b.created_at)}</b></div>
+          </div>
+        </div>`).join("");
+    }
+
+    // ---------- Messages ----------
+    async function loadMessages() {
+      $("messagesList").innerHTML = '<div class="loading">Loading messages…</div>';
+      const { data, error } = await sb.from("contact_messages").select("*").order("created_at", { ascending: false });
+      if (error) { $("messagesList").innerHTML = renderError("contact_messages", error); return; }
+      const list = data || [];
+      if (!list.length) { $("messagesList").innerHTML = '<div class="empty">No messages.</div>'; return; }
+      $("messagesList").innerHTML = list.map(m => `
+        <div class="card">
+          <div class="card-head"><span class="card-name">${esc(m.name)}</span></div>
+          <div class="meta">
+            <div>✉️ <b>${esc(m.email)}</b></div>
+            <div>📞 <b>${esc(m.phone)}</b></div>
+            <div>🕒 <b>${fmtDate(m.created_at)}</b></div>
+          </div>
+          <div style="margin-top:10px;color:var(--text)">${esc(m.message)}</div>
+        </div>`).join("");
+    }
+
+    function renderError(table, error) {
+      const recursion = /infinite recursion/i.test(error.message || "");
+      return `<div class="banner">
+        ❌ Could not load <b>${table}</b>: ${esc(error.message)}<br>
+        ${recursion ? "This is the RLS recursion bug. Run <code>supabase/fix_rls_policies.sql</code> in your Supabase SQL Editor, then refresh." :
+          "If this persists, make sure you applied <code>supabase/fix_rls_policies.sql</code> and are signed in as admin."}
+      </div>`;
+    }
+
+    // ---------- Tabs & events ----------
+    document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach(x => x.classList.remove("active"));
+      t.classList.add("active");
+      ["drivers", "bookings", "messages"].forEach(name => {
+        $("tab-" + name).classList.toggle("hidden", name !== t.dataset.tab);
+      });
+    }));
+
+    $("loginBtn").addEventListener("click", doLogin);
+    $("password").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+    $("logoutBtn").addEventListener("click", doLogout);
+    $("driverSearch").addEventListener("input", renderDrivers);
+    $("driverFilter").addEventListener("change", renderDrivers);
+    $("refreshDrivers").addEventListener("click", loadDrivers);
+    $("bookingSearch").addEventListener("input", renderBookings);
+    $("refreshBookings").addEventListener("click", loadBookings);
+    $("refreshMessages").addEventListener("click", loadMessages);
+
+    // Auto-resume session
+    (async () => {
+      const { data } = await sb.auth.getSession();
+      if (data.session?.user) enterApp(data.session.user);
+    })();
+  </script>
+</body>
+</html>
